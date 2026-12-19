@@ -5,7 +5,7 @@ import { useAuth } from '../auth/AuthContext'
 type Mode = 'signin' | 'signup'
 
 export function LoginPage() {
-  const { signIn, signUp, signInWithOAuth } = useAuth()
+  const { signIn, signUp } = useAuth()
   const [mode, setMode] = useState<Mode>('signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -38,18 +38,6 @@ export function LoginPage() {
     }
   }
 
-  const handleOAuth = async (provider: string) => {
-    setError(null)
-    setConfirmMsg(null)
-    setPending(true)
-    try {
-      await signInWithOAuth(provider)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Ошибка входа через провайдера')
-      setPending(false)
-    }
-  }
-
   return (
     <div style={styles.page}>
       <div style={styles.card}>
@@ -58,24 +46,6 @@ export function LoginPage() {
 
         {confirmMsg && <div style={styles.success}>{confirmMsg}</div>}
         {error && <div style={styles.error}>{error}</div>}
-
-        <div style={styles.oauth}>
-          <button type="button" onClick={() => handleOAuth('google')} disabled={pending} style={styles.oauthBtn}>
-            Войти через Google
-          </button>
-          <button type="button" onClick={() => handleOAuth('yandex')} disabled={pending} style={styles.oauthBtn}>
-            Войти через Яндекс
-          </button>
-          <button type="button" onClick={() => handleOAuth('github')} disabled={pending} style={styles.oauthBtn}>
-            Войти через GitHub
-          </button>
-        </div>
-
-        <div style={styles.divider}>
-          <span style={styles.dividerLine} />
-          <span>или</span>
-          <span style={styles.dividerLine} />
-        </div>
 
         <form onSubmit={submit} style={styles.form}>
           <div style={styles.field}>
@@ -144,26 +114,6 @@ const styles: Record<string, React.CSSProperties> = {
   title: { margin: 0, fontSize: 26, textAlign: 'center' },
   subtitle: { textAlign: 'center', color: '#888', margin: '6px 0 20px' },
   form: { display: 'flex', flexDirection: 'column', gap: 14 },
-  oauth: { display: 'flex', flexDirection: 'column', gap: 10 },
-  oauthBtn: {
-    padding: '11px 14px',
-    borderRadius: 8,
-    border: '1px solid #d9d9d9',
-    background: '#fff',
-    color: '#333',
-    fontWeight: 600,
-    fontSize: 14,
-    cursor: 'pointer',
-  },
-  divider: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: 10,
-    margin: '18px 0',
-    color: '#bbb',
-    fontSize: 13,
-  },
-  dividerLine: { flex: 1, height: 1, background: '#eee' },
   field: { display: 'flex', flexDirection: 'column', gap: 4 },
   label: { fontSize: 13, color: '#666' },
   input: {
