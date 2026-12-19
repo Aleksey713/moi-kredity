@@ -85,6 +85,10 @@ declare
   v_payment_id uuid;
   v_days int;
 begin
+  if auth.uid() is null then
+    raise exception 'Доступ запрещён';
+  end if;
+
   select * into v_product from public.products where id = p_product_id;
   if v_product is null or v_product.user_id <> auth.uid() then
     raise exception 'Доступ запрещён';
@@ -115,5 +119,5 @@ begin
   return v_payment_id;
 end $$;
 
-revoke all on function public.record_payment(uuid, date, numeric, numeric) from public;
+revoke all on function public.record_payment(uuid, date, numeric, numeric) from public, anon;
 grant execute on function public.record_payment(uuid, date, numeric, numeric) to authenticated;
