@@ -1,6 +1,7 @@
 import type { Product } from '../types'
 import { money } from '../lib/format'
 import { ProgressBar } from './ProgressBar'
+import { BankIcon } from './BankIcon'
 
 export function ProductCard({ product, onOpen }: { product: Product; onOpen: () => void }) {
   const isCard = product.type === 'card'
@@ -14,7 +15,10 @@ export function ProductCard({ product, onOpen }: { product: Product; onOpen: () 
 
   return (
     <div style={styles.card} onClick={onOpen} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && onOpen()}>
-      <div style={styles.bank}>{product.bank}</div>
+      <div style={styles.bankRow}>
+        <BankIcon name={product.bank} size={32} />
+        <div style={styles.bank}>{product.bank}</div>
+      </div>
       <div style={styles.row}>
         <span style={styles.label}>Лимит</span>
         <span style={styles.value}>{money(product.limit)}</span>
@@ -56,7 +60,8 @@ const styles: Record<string, React.CSSProperties> = {
     boxShadow: '0 1px 2px rgba(0,0,0,0.04)',
     transition: 'box-shadow .15s',
   },
-  bank: { fontWeight: 700, marginBottom: 10, fontSize: 15 },
+  bank: { fontWeight: 700, fontSize: 15 },
+  bankRow: { display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 },
   row: { display: 'flex', justifyContent: 'space-between', padding: '3px 0', fontSize: 14 },
   label: { color: '#888' },
   value: { fontWeight: 600 },

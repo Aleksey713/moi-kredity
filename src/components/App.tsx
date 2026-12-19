@@ -7,6 +7,7 @@ import { AddProductForm } from './AddProductForm'
 import { ProductDetail } from './ProductDetail'
 import { LoginPage } from './LoginPage'
 import { useAuth } from '../auth/AuthContext'
+import { Plus, LogOut, ChevronDown, ChevronRight } from 'lucide-react'
 
 export function App() {
   const { user, loading: authLoading, signOut } = useAuth()
@@ -70,9 +71,12 @@ export function App() {
         <h1 style={styles.title}>Мои кредиты</h1>
         <div style={styles.headerRight}>
           <span style={styles.userEmail}>{user.email}</span>
-          <button onClick={handleSignOut} style={styles.logoutBtn}>Выйти</button>
+          <button onClick={handleSignOut} style={styles.logoutBtn} title="Выйти">
+            <LogOut size={14} /> Выйти
+          </button>
           <button onClick={() => setShowAdd((v) => !v)} style={styles.addBtn}>
-            {showAdd ? 'Закрыть' : '+ Добавить новый продукт'}
+            {showAdd ? <ChevronRight size={16} /> : <Plus size={16} />}
+            {showAdd ? 'Закрыть' : 'Добавить новый продукт'}
           </button>
         </div>
       </header>
@@ -148,7 +152,9 @@ function Spoiler({
   return (
     <section style={styles.spoiler}>
       <button onClick={onToggle} style={styles.spoilerHeader}>
-        <span style={styles.spoilerArrow}>{open ? '▼' : '▶'}</span>
+        <span style={styles.spoilerArrow}>
+          {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+        </span>
         <span style={styles.spoilerLabel}>{label}</span>
         <span style={styles.spoilerCount}>{count}</span>
       </button>
@@ -189,6 +195,9 @@ const styles: Record<string, React.CSSProperties> = {
     color: '#555',
     fontSize: 13,
     cursor: 'pointer',
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 6,
   },
   title: { margin: 0, fontSize: 28 },
   addBtn: {
@@ -200,6 +209,9 @@ const styles: Record<string, React.CSSProperties> = {
     fontSize: 14,
     fontWeight: 600,
     cursor: 'pointer',
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 6,
   },
   error: {
     background: '#fff1f0',

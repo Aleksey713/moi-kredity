@@ -6,6 +6,8 @@ import { interestForPeriod } from '../lib/payments'
 import { fmtDate, money, todayISO, availableLimit } from '../lib/format'
 import { PaymentForm } from './PaymentForm'
 import { ProgressBar } from './ProgressBar'
+import { BankIcon } from './BankIcon'
+import { X, Wallet } from 'lucide-react'
 
 export function ProductDetail({
   product,
@@ -51,10 +53,15 @@ export function ProductDetail({
     <div style={overlayStyles.overlay} onClick={onClose}>
       <div style={overlayStyles.modal} onClick={(e) => e.stopPropagation()}>
         <div style={overlayStyles.header}>
-          <h2 style={overlayStyles.h2}>
-            {product.type === 'card' ? 'Кредитная карта' : 'Кредит'} · {product.bank}
-          </h2>
-          <button onClick={onClose} style={overlayStyles.close} aria-label="Закрыть">✕</button>
+          <div style={overlayStyles.headerTitle}>
+            <BankIcon name={product.bank} size={36} />
+            <h2 style={overlayStyles.h2}>
+              {product.type === 'card' ? 'Кредитная карта' : 'Кредит'} · {product.bank}
+            </h2>
+          </div>
+          <button onClick={onClose} style={overlayStyles.close} aria-label="Закрыть">
+            <X size={20} />
+          </button>
         </div>
 
         {error && <div style={overlayStyles.error}>{error}</div>}
@@ -106,6 +113,7 @@ export function ProductDetail({
 
         <div style={overlayStyles.paymentBtnWrap}>
           <button onClick={() => setShowForm((v) => !v)} style={overlayStyles.payBtn}>
+            <Wallet size={18} style={{ marginRight: 6 }} />
             {showForm ? 'Скрыть форму' : 'Внести платёж'}
           </button>
         </div>
@@ -195,6 +203,7 @@ const overlayStyles: Record<string, React.CSSProperties> = {
     padding: 20,
   },
   header: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  headerTitle: { display: 'flex', alignItems: 'center', gap: 10 },
   h2: { margin: 0, fontSize: 22 },
   close: {
     border: 'none',
