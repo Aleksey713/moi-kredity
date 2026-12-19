@@ -1,0 +1,4 @@
+project_id = "moi-kredity"
+
+[functions.send-payment-reminders]
+verify_jwt = true

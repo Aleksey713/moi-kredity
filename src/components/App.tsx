@@ -1,28 +1,34 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import type { Product, ProductType } from '../types'
-import { fetchProducts, savePayment } from '../lib/api'
+import type { Payment, Product, ProductType } from '../types'
+import { fetchProducts, fetchAllPayments, savePayment, deleteProduct } from '../lib/api'
 import type { SavePaymentResult } from '../lib/api'
+import { isPaidOff, money } from '../lib/format'
 import { ProductCard } from './ProductCard'
 import { AddProductForm } from './AddProductForm'
 import { ProductDetail } from './ProductDetail'
 import { LoginPage } from './LoginPage'
 import { useAuth } from '../auth/AuthContext'
-import { Plus, LogOut, ChevronDown, ChevronRight } from 'lucide-react'
+import { Analytics } from './Analytics'
+import { Plus, LogOut, ChevronDown, ChevronRight, BarChart3 } from 'lucide-react'
 
 export function App() {
   const { user, loading: authLoading, signOut } = useAuth()
   const [products, setProducts] = useState<Product[]>([])
+  const [allPayments, setAllPayments] = useState<Payment[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [openType, setOpenType] = useState<ProductType | null>('credit')
+  const [openType, setOpenType] = useState<ProductType | 'paid' | null>(null)
   const [showAdd, setShowAdd] = useState(false)
   const [detailProduct, setDetailProduct] = useState<Product | null>(null)
+  const [showAnalytics, setShowAnalytics] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
-      setProducts(await fetchProducts())
+      const [prods, pays] = await Promise.all([fetchProducts(), fetchAllPayments()])
+      setProducts(prods)
+      setAllPayments(pays)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Не удалось загрузить данные')
     } finally {
@@ -34,16 +40,41 @@ export function App() {
     if (user) load()
   }, [user, load])
 
-  const credits = useMemo(() => products.filter((p) => p.type === 'credit'), [products])
-  const cards = useMemo(() => products.filter((p) => p.type === 'card'), [products])
+  const credits = useMemo(() => products.filter((p) => p.type === 'credit' && !isPaidOff(p)), [products])
+  const cards = useMemo(() => products.filter((p) => p.type === 'card' && !isPaidOff(p)), [products])
+  const paidOff = useMemo(() => products.filter((p) => isPaidOff(p)), [products])
 
   const applyPayment = async (res: SavePaymentResult) => {
     setProducts((prev) => prev.map((p) => (p.id === res.product.id ? res.product : p)))
+    setAllPayments((prev) => [...prev.filter((x) => x.id !== res.payment.id), res.payment])
     setDetailProduct(res.product)
   }
 
+  const totals = useMemo(() => {
+    const totalPaid = allPayments.reduce((s, p) => s + p.amount, 0)
+    const totalInterest = allPayments.reduce((s, p) => s + p.interest, 0)
+    const totalPrincipal = allPayments.reduce((s, p) => s + p.principal, 0)
+    return { totalPaid, totalInterest, totalPrincipal }
+  }, [allPayments])
+
   const handleSavePayment = async (paymentDate: string, amount: number, balanceInput: number, product: Product) => {
     return savePayment(product, paymentDate, amount, balanceInput)
+  }
+
+  const handleProductEdit = (p: Product) => {
+    setProducts((prev) => prev.map((x) => (x.id === p.id ? p : x)))
+    setDetailProduct(p)
+  }
+
+  const handleProductDelete = async (p: Product) => {
+    try {
+      await deleteProduct(p.id)
+      setProducts((prev) => prev.filter((x) => x.id !== p.id))
+      setAllPayments((prev) => prev.filter((x) => x.product_id !== p.id))
+      setDetailProduct(null)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Не удалось удалить продукт')
+    }
   }
 
   const handleSignOut = async () => {
@@ -65,12 +96,19 @@ export function App() {
     return <LoginPage />
   }
 
+  if (showAnalytics) {
+    return <Analytics products={products} onBack={() => setShowAnalytics(false)} />
+  }
+
   return (
     <div style={styles.page}>
       <header style={styles.header}>
         <h1 style={styles.title}>Мои кредиты</h1>
         <div style={styles.headerRight}>
           <span style={styles.userEmail}>{user.email}</span>
+          <button onClick={() => setShowAnalytics(true)} style={styles.analyticsBtn} title="Аналитика">
+            <BarChart3 size={14} /> Аналитика
+          </button>
           <button onClick={handleSignOut} style={styles.logoutBtn} title="Выйти">
             <LogOut size={14} /> Выйти
           </button>
@@ -121,6 +159,39 @@ export function App() {
               emptyHint="Кредитных карт пока нет"
             />
           </Spoiler>
+
+          <Spoiler
+            label="Погашенные"
+            count={paidOff.length}
+            open={openType === 'paid'}
+            onToggle={() => setOpenType(openType === 'paid' ? null : 'paid')}
+          >
+            <ProductGrid
+              products={paidOff}
+              onOpen={setDetailProduct}
+              emptyHint="Погашенных продуктов нет"
+            />
+          </Spoiler>
+
+          {allPayments.length > 0 && (
+            <footer style={styles.footer}>
+              <h2 style={styles.footerTitle}>Итоги</h2>
+              <div style={styles.footerGrid}>
+                <div style={styles.footerItem}>
+                  <span style={styles.footerLabel}>Всего внесено</span>
+                  <span style={styles.footerValue}>{money(totals.totalPaid)}</span>
+                </div>
+                <div style={styles.footerItem}>
+                  <span style={styles.footerLabel}>Переплата (проценты)</span>
+                  <span style={styles.footerValue}>{money(totals.totalInterest)}</span>
+                </div>
+                <div style={styles.footerItem}>
+                  <span style={styles.footerLabel}>Основной долг</span>
+                  <span style={styles.footerValue}>{money(totals.totalPrincipal)}</span>
+                </div>
+              </div>
+            </footer>
+          )}
         </>
       )}
 
@@ -130,6 +201,8 @@ export function App() {
           onClose={() => setDetailProduct(null)}
           onPaymentApplied={applyPayment}
           onPaymentSave={handleSavePayment}
+          onProductEdit={handleProductEdit}
+          onProductDelete={handleProductDelete}
         />
       )}
     </div>
@@ -199,6 +272,19 @@ const styles: Record<string, React.CSSProperties> = {
     alignItems: 'center',
     gap: 6,
   },
+  analyticsBtn: {
+    padding: '8px 12px',
+    borderRadius: 8,
+    border: '1px solid #1677ff',
+    background: '#fff',
+    color: '#1677ff',
+    fontSize: 13,
+    fontWeight: 600,
+    cursor: 'pointer',
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 6,
+  },
   title: { margin: 0, fontSize: 28 },
   addBtn: {
     padding: '10px 16px',
@@ -247,4 +333,10 @@ const styles: Record<string, React.CSSProperties> = {
   },
   spoilerBody: { padding: 16, background: '#fff' },
   grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 12 },
+  footer: { border: '1px solid #eee', borderRadius: 10, padding: 16, marginTop: 16, background: '#fafafa' },
+  footerTitle: { margin: '0 0 12px', fontSize: 16 },
+  footerGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12 },
+  footerItem: { display: 'flex', flexDirection: 'column', gap: 4 },
+  footerLabel: { color: '#888', fontSize: 13 },
+  footerValue: { fontWeight: 700, fontSize: 16 },
 }

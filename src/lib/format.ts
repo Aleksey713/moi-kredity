@@ -24,6 +24,12 @@ export function availableLimit(limit: number, balance: number): number {
   return Math.max(0, limit - balance)
 }
 
+/** Признак «погашен»: кредит — остаток ≈ 0; карта — задолженность (лимит − баланс) ≈ 0. */
+export function isPaidOff(p: { type: string; limit: number; balance: number }): boolean {
+  const debt = p.type === 'card' ? p.limit - p.balance : p.balance
+  return debt <= 0.005
+}
+
 /**
  * Возвращает дату (ISO, без времени) со сдвигом на указанное число месяцев.
  * @param dateISO дата в формате YYYY-MM-DD

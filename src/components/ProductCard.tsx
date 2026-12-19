@@ -1,5 +1,5 @@
 import type { Product } from '../types'
-import { money } from '../lib/format'
+import { money, isPaidOff } from '../lib/format'
 import { ProgressBar } from './ProgressBar'
 import { BankIcon } from './BankIcon'
 
@@ -46,6 +46,7 @@ export function ProductCard({ product, onOpen }: { product: Product; onOpen: () 
       />
       {product.rate > 0 && <div style={styles.meta}>Ставка {product.rate}%</div>}
       {product.monthly_payment > 0 && <div style={styles.meta}>Платёж {money(product.monthly_payment)}/мес</div>}
+      {isPaidOff(product) && <div style={styles.paidBadge}>Погашен</div>}
     </div>
   )
 }
@@ -66,4 +67,15 @@ const styles: Record<string, React.CSSProperties> = {
   label: { color: '#888' },
   value: { fontWeight: 600 },
   meta: { marginTop: 8, fontSize: 13, color: '#666' },
+  paidBadge: {
+    marginTop: 10,
+    display: 'inline-block',
+    padding: '2px 10px',
+    borderRadius: 999,
+    background: '#f6ffed',
+    border: '1px solid #b7eb8f',
+    color: '#389e0d',
+    fontSize: 12,
+    fontWeight: 600,
+  },
 }

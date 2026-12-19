@@ -7,21 +7,27 @@ import { fmtDate, money, todayISO, availableLimit } from '../lib/format'
 import { PaymentForm } from './PaymentForm'
 import { ProgressBar } from './ProgressBar'
 import { BankIcon } from './BankIcon'
-import { X, Wallet } from 'lucide-react'
+import { EditProductForm } from './EditProductForm'
+import { X, Wallet, Pencil, Trash2 } from 'lucide-react'
 
 export function ProductDetail({
   product,
   onClose,
   onPaymentApplied,
   onPaymentSave,
+  onProductEdit,
+  onProductDelete,
 }: {
   product: Product
   onClose: () => void
   onPaymentApplied: (res: SavePaymentResult) => void
   onPaymentSave: (paymentDate: string, amount: number, balanceInput: number, product: Product) => Promise<SavePaymentResult>
+  onProductEdit: (p: Product) => void
+  onProductDelete: (p: Product) => void
 }) {
   const [payments, setPayments] = useState<Payment[]>([])
   const [showForm, setShowForm] = useState(false)
+  const [showEdit, setShowEdit] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const loadPayments = async () => {
@@ -116,7 +122,31 @@ export function ProductDetail({
             <Wallet size={18} style={{ marginRight: 6 }} />
             {showForm ? 'Скрыть форму' : 'Внести платёж'}
           </button>
+          <button onClick={() => { setShowEdit((v) => !v); setShowForm(false) }} style={overlayStyles.editBtn}>
+            <Pencil size={16} style={{ marginRight: 6 }} />
+            {showEdit ? 'Скрыть редактирование' : 'Редактировать'}
+          </button>
+          <button
+            onClick={() => {
+              const ok = window.confirm(
+                `Удалить «${product.bank}»? Все платежи по нему будут удалены безвозвратно.`
+              )
+              if (ok) onProductDelete(product)
+            }}
+            style={overlayStyles.deleteBtn}
+          >
+            <Trash2 size={16} style={{ marginRight: 6 }} />
+            Удалить
+          </button>
         </div>
+
+        {showEdit && (
+          <EditProductForm
+            product={product}
+            onSaved={(p) => { onProductEdit(p); setShowEdit(false) }}
+            onCancel={() => setShowEdit(false)}
+          />
+        )}
 
         {showForm && (
           <PaymentForm
@@ -232,6 +262,28 @@ const overlayStyles: Record<string, React.CSSProperties> = {
     fontWeight: 600,
     cursor: 'pointer',
     fontSize: 14,
+  },
+  editBtn: {
+    padding: '10px 18px',
+    borderRadius: 8,
+    border: 'none',
+    background: '#1677ff',
+    color: '#fff',
+    fontWeight: 600,
+    cursor: 'pointer',
+    fontSize: 14,
+    marginLeft: 8,
+  },
+  deleteBtn: {
+    padding: '10px 18px',
+    borderRadius: 8,
+    border: 'none',
+    background: '#ff4d4f',
+    color: '#fff',
+    fontWeight: 600,
+    cursor: 'pointer',
+    fontSize: 14,
+    marginLeft: 8,
   },
   h3: { margin: '0 0 8px', fontSize: 16 },
   muted: { color: '#999' },

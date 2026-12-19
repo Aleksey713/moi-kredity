@@ -60,40 +60,60 @@ create or replace trigger products_set_updated_at
   before update on public.products
   for each row execute function public.set_updated_at();
 
--- Атомарная запись платежа: вставка платежа и обновление остатка продукта
--- выполняются в одной транзакции (либо обе операции применены, либо ни одна).
+-- Атомарная запись платежа с СЕРВЕРНЫМ расчётом:
+-- вставка платежа и обновление остатка выполняются в одной транзакции.
+-- Проценты и основной долг считаются на стороне БД (единый источник истины):
+--   кредит: проценты = остаток × ставка/100 × дни / 365; основной долг = сумма − проценты;
+--           остаток после = остаток до − основной долг (не ниже 0).
+--   карта: банк уже списал проценты, баланс задаёт пользователь; проценты = 0,
+--          основной долг = сумма, остаток после = введённый баланс.
+-- Клиент передаёт только product_id, дату, сумму и баланс до платежа.
 create or replace function public.record_payment(
   p_product_id uuid,
   p_payment_date date,
   p_amount numeric,
-  p_balance_before numeric,
-  p_principal numeric,
-  p_interest numeric,
-  p_balance_after numeric
+  p_balance_before numeric
 ) returns uuid
 language plpgsql
 security definer set search_path = public
 as $$
 declare
+  v_product record;
+  v_interest numeric := 0;
+  v_principal numeric := round(p_amount, 2);
+  v_balance_after numeric;
   v_payment_id uuid;
-  v_owner uuid;
+  v_days int;
 begin
-  -- Проверяем, что продукт принадлежит текущему пользователю (безопасность RLS-обхода в security definer).
-  select user_id into v_owner from public.products where id = p_product_id;
-  if v_owner is null or v_owner <> auth.uid() then
+  select * into v_product from public.products where id = p_product_id;
+  if v_product is null or v_product.user_id <> auth.uid() then
     raise exception 'Доступ запрещён';
   end if;
 
+  if v_product.type = 'credit' then
+    v_days := greatest(0, p_payment_date - coalesce(v_product.payment_date, v_product.open_date));
+    v_interest := round((p_balance_before * (v_product.rate / 100.0) * v_days) / 365.0, 2);
+    if v_interest > p_amount then
+      v_interest := round(p_amount, 2);
+    end if;
+    v_principal := round(p_amount - v_interest, 2);
+    v_balance_after := round(greatest(0, p_balance_before - v_principal), 2);
+  else
+    -- карта: баланс пользователь указывает после списания банком процентов
+    v_balance_after := round(p_balance_before, 2);
+  end if;
+
   insert into public.payments (product_id, payment_date, amount, balance_before, principal, interest, balance_after)
-  values (p_product_id, p_payment_date, p_amount, p_balance_before, p_principal, p_interest, p_balance_after)
+  values (p_product_id, p_payment_date, round(p_amount, 2), round(p_balance_before, 2),
+          v_principal, v_interest, v_balance_after)
   returning id into v_payment_id;
 
   update public.products
-  set balance = p_balance_after
+  set balance = v_balance_after
   where id = p_product_id;
 
   return v_payment_id;
 end $$;
 
-revoke all on function public.record_payment(uuid, date, numeric, numeric, numeric, numeric, numeric) from public;
-grant execute on function public.record_payment(uuid, date, numeric, numeric, numeric, numeric, numeric) to authenticated;
+revoke all on function public.record_payment(uuid, date, numeric, numeric) from public;
+grant execute on function public.record_payment(uuid, date, numeric, numeric) to authenticated;

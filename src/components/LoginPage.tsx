@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useAuth } from '../auth/AuthContext'
+import { ForgotPassword } from './ForgotPassword'
 
 type Mode = 'signin' | 'signup'
 
 export function LoginPage() {
   const { signIn, signUp } = useAuth()
   const [mode, setMode] = useState<Mode>('signin')
+  const [forgot, setForgot] = useState(false)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -38,7 +40,9 @@ export function LoginPage() {
     }
   }
 
-  return (
+  return forgot ? (
+    <ForgotPassword onBack={() => setForgot(false)} />
+  ) : (
     <div style={styles.page}>
       <div style={styles.card}>
         <h1 style={styles.title}>Мои кредиты</h1>
@@ -78,6 +82,12 @@ export function LoginPage() {
             {pending ? 'Подождите…' : mode === 'signin' ? 'Войти' : 'Зарегистрироваться'}
           </button>
         </form>
+
+        {mode === 'signin' && (
+          <button type="button" onClick={() => { setForgot(true); setError(null); }} style={styles.link}>
+            Забыли пароль?
+          </button>
+        )}
 
         <button
           type="button"

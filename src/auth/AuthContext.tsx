@@ -9,6 +9,7 @@ interface AuthContextValue {
   loading: boolean
   signIn: (email: string, password: string) => Promise<void>
   signUp: (email: string, password: string) => Promise<void>
+  resetPassword: (email: string) => Promise<void>
   signInWithOAuth: (provider: string) => Promise<void>
   signOut: () => Promise<void>
 }
@@ -42,6 +43,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     async signUp(email, password) {
       const { error } = await supabase.auth.signUp({ email, password })
+      if (error) throw error
+    },
+    async resetPassword(email) {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: window.location.origin,
+      })
       if (error) throw error
     },
     async signInWithOAuth(providerAlias) {
